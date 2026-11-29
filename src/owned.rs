@@ -22,10 +22,7 @@ pub fn top_level_names(dir: &Path) -> std::io::Result<Vec<String>> {
 /// 条目名必须是单层相对名：空、含分隔符、`.`/`..`、带盘符的一律丢弃，
 /// 防止一份坏清单把删除目标指到安装目录之外。
 fn is_safe_name(name: &str) -> bool {
-    !name.trim().is_empty()
-        && name != "."
-        && name != ".."
-        && !name.contains(['/', '\\', ':'])
+    !name.trim().is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', ':'])
 }
 
 /// 清单里的条目名 → 安装目录下的绝对路径（丢弃不安全的名字）。

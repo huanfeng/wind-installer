@@ -145,7 +145,10 @@ mod expand_tests {
 
     #[test]
     fn plain_paths_are_unchanged() {
-        assert_eq!(expand_env_vars_with(r"D:\MyData\Demo", lookup), r"D:\MyData\Demo");
+        assert_eq!(
+            expand_env_vars_with(r"D:\MyData\Demo", lookup),
+            r"D:\MyData\Demo"
+        );
         // 已展开的路径再展开一次不变：界面值在安装时还会过一遍
         let once = expand_env_vars_with(r"%APPDATA%\Demo", lookup);
         assert_eq!(expand_env_vars_with(&once, lookup), once);
@@ -154,7 +157,10 @@ mod expand_tests {
     #[test]
     fn unknown_variables_and_stray_percent_stay_literal() {
         assert_eq!(expand_env_vars_with(r"%NOPE%\Demo", lookup), r"%NOPE%\Demo");
-        assert_eq!(expand_env_vars_with(r"D:\100%\Demo", lookup), r"D:\100%\Demo");
+        assert_eq!(
+            expand_env_vars_with(r"D:\100%\Demo", lookup),
+            r"D:\100%\Demo"
+        );
         assert_eq!(expand_env_vars_with(r"%%\Demo", lookup), r"%%\Demo");
         assert_eq!(
             expand_env_vars_with(r"%NOPE%APPDATA%\x", lookup),

@@ -180,7 +180,10 @@ pub fn execute_self_delete(install_dir: &Path) {
         let targets = crate::owned::owned_paths(install_dir, &owned);
         let left = remove_owned_with_retry(&targets, std::thread::sleep);
         if !left.is_empty() {
-            log(&format!("self-delete: {} 项删不掉，转排重启清理", left.len()));
+            log(&format!(
+                "self-delete: {} 项删不掉，转排重启清理",
+                left.len()
+            ));
             for p in &left {
                 if p.is_dir() {
                     reboot::schedule_dir_on_reboot(p);

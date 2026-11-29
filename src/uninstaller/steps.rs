@@ -128,9 +128,7 @@ fn undo(entry: &ReceiptEntry) -> Result<(), String> {
         }
         ReceiptEntry::UninstallInfoWritten { key } => registry::remove_uninstall_key(key),
         ReceiptEntry::DataDirConfWritten { path } => remove_file_if_exists(Path::new(path)),
-        ReceiptEntry::FirewallRuleAdded { name, program } => {
-            firewall::delete_rule(name, program)
-        }
+        ReceiptEntry::FirewallRuleAdded { name, program } => firewall::delete_rule(name, program),
     }
 }
 

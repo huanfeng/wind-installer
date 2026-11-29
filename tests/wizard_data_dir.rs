@@ -106,5 +106,8 @@ fn delete_confirmation_text_covers_every_state_file() {
         clause.contains("Demo"),
         "文案要说清是哪个目录下的: {clause}"
     );
-    assert!(!clause.contains('%'), "不显示 %LOCALAPPDATA% 这类写法: {clause}");
+    assert!(
+        !clause.contains('%'),
+        "不显示 %LOCALAPPDATA% 这类写法: {clause}"
+    );
 }

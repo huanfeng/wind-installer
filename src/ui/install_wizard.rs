@@ -326,7 +326,13 @@ pub fn run_install_wizard(opts: WizardOptions) {
             } else {
                 InstallMode::Portable
             };
-            spawn_install(tx.clone(), install_dir_val, data_dir_val, mode, is_fresh_install);
+            spawn_install(
+                tx.clone(),
+                install_dir_val,
+                data_dir_val,
+                mode,
+                is_fresh_install,
+            );
         }
     };
     let begin_install_confirmed = begin_install.clone();
@@ -395,11 +401,7 @@ pub fn run_install_wizard(opts: WizardOptions) {
                                 folder_pick_dialog("选择安装目录", &install_dir.get()),
                                 move |path| {
                                     if let Some(path) = path {
-                                        install_dir.set(
-                                            path
-                                                .to_string_lossy()
-                                                .to_string(),
-                                        );
+                                        install_dir.set(path.to_string_lossy().to_string());
                                     }
                                 },
                             );
@@ -423,11 +425,8 @@ pub fn run_install_wizard(opts: WizardOptions) {
                                 folder_pick_dialog("选择安装目录", &install_dir_portable.get()),
                                 move |path| {
                                     if let Some(path) = path {
-                                        install_dir_portable.set(
-                                            path
-                                                .to_string_lossy()
-                                                .to_string(),
-                                        );
+                                        install_dir_portable
+                                            .set(path.to_string_lossy().to_string());
                                     }
                                 },
                             );
@@ -469,11 +468,7 @@ pub fn run_install_wizard(opts: WizardOptions) {
                                 folder_pick_dialog("选择数据目录", &data_dir.get()),
                                 move |path| {
                                     if let Some(path) = path {
-                                        data_dir.set(
-                                            path
-                                                .to_string_lossy()
-                                                .to_string(),
-                                        );
+                                        data_dir.set(path.to_string_lossy().to_string());
                                     }
                                 },
                             );

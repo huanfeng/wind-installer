@@ -89,7 +89,10 @@ fn portable_notice_states_no_system_changes() {
     }
     assert!(portable_notice(true).contains("更新"));
     for updating in [false, true] {
-        assert!(portable_notice(updating).chars().count() <= 32, "过长会折行");
+        assert!(
+            portable_notice(updating).chars().count() <= 32,
+            "过长会折行"
+        );
     }
     assert!(portable_notice(true).contains("数据不变"));
 }
