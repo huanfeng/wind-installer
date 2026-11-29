@@ -299,6 +299,13 @@ impl Step<InstallCtx<'_>> for RegisterCom {
     fn run(&self, ctx: &mut InstallCtx, _r: &mut dyn Reporter) -> Result<(), String> {
         let result = ime::register_com(&ctx.config.install_dir);
 
+        // 伴随副本先记：撤销是逆序，它要排在转发器反注册之后。
+        for path in result.companions {
+            ctx.receipt.push(ReceiptEntry::SystemFileCopied {
+                path: path.to_string_lossy().to_string(),
+            });
+        }
+
         for (dll, wow64) in result.registered {
             ctx.receipt.push(ReceiptEntry::ComRegistered {
                 dll: dll.to_string_lossy().to_string(),

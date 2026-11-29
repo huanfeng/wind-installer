@@ -30,6 +30,9 @@ pub enum ReceiptEntry {
     /// regsvr32 注册的 COM DLL（系统目录副本的绝对路径；撤销时反注册并删除该副本）。
     /// `wow64` 表示用 SysWOW64 的 regsvr32 注册（32 位 DLL）。
     ComRegistered { dll: String, wow64: bool },
+    /// 复制进系统目录、不单独注册的文件（`[ime].dll_companions`）。撤销时删除该副本；
+    /// 它在回执里排在 `ComRegistered` 之前，故逆序回放时晚于反注册。
+    SystemFileCopied { path: String },
     /// TSF 输入法 profile 字符串（`<lang>:<clsid><guid>`）。
     InputMethodRegistered { profile: String },
     /// 装入 `%WINDIR%\Fonts` 的字体。`display_name` 是 Fonts 注册表里的值名。

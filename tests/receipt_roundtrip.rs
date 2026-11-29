@@ -11,6 +11,9 @@ use wind_installer::installer::receipt::{Receipt, ReceiptEntry};
 fn sample() -> Receipt {
     Receipt {
         entries: vec![
+            ReceiptEntry::SystemFileCopied {
+                path: r"C:\Windows\System32\IME\Demo\demo_tsf_arm64.dll".into(),
+            },
             ReceiptEntry::ComRegistered {
                 dll: r"C:\Program Files\Demo\demo_tsf.dll".into(),
                 wow64: false,
@@ -156,4 +159,17 @@ fn push_keeps_distinct_entries_of_same_kind() {
     });
 
     assert_eq!(receipt.entries.len(), 2);
+}
+
+/// 伴随 DLL 副本必须排在转发器的 ComRegistered 之前入回执：撤销是逆序，反注册（经转发器
+/// 进到实现）要先于删除伴随副本，反过来 regsvr32 /u 会因找不到实现而失败。
+#[test]
+fn companion_copy_is_undone_after_forwarder_unregistration() {
+    let r = sample();
+    let pos = |pred: &dyn Fn(&ReceiptEntry) -> bool| {
+        r.undo_order().position(pred).expect("样本应含该条目")
+    };
+    let com = pos(&|e| matches!(e, ReceiptEntry::ComRegistered { wow64: false, .. }));
+    let companion = pos(&|e| matches!(e, ReceiptEntry::SystemFileCopied { .. }));
+    assert!(com < companion);
 }

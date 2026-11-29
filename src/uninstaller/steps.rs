@@ -109,6 +109,7 @@ fn undo(entry: &ReceiptEntry) -> Result<(), String> {
         ReceiptEntry::ComRegistered { dll, wow64 } => {
             ime::unregister_com_path(Path::new(dll), *wow64)
         }
+        ReceiptEntry::SystemFileCopied { path } => ime::remove_system_file(Path::new(path)),
         ReceiptEntry::InputMethodRegistered { profile } => ime::unregister_profile(profile),
         ReceiptEntry::FontInstalled { file, display_name } => {
             font::uninstall_font_file(file, display_name)
@@ -137,6 +138,7 @@ fn undo(entry: &ReceiptEntry) -> Result<(), String> {
 fn describe(entry: &ReceiptEntry) -> String {
     match entry {
         ReceiptEntry::ComRegistered { dll, .. } => format!("反注册 COM {}", dll),
+        ReceiptEntry::SystemFileCopied { path } => format!("删除系统目录副本 {}", path),
         ReceiptEntry::InputMethodRegistered { .. } => "反注册系统输入法".into(),
         ReceiptEntry::FontInstalled { file, .. } => format!("卸载字体 {}", file),
         ReceiptEntry::AutoStartSet { .. } => "移除开机自启动".into(),

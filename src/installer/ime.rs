@@ -23,6 +23,9 @@ fn ime_cfg() -> Option<&'static ImeInfo> {
 /// 不用 `Result<(), String>` 是因为回执必须记下「已经做成的部分」：x64 成功、x86 失败时
 /// 若整体返回 Err 而丢掉 x64 那条，卸载后 x64 的 CLSID 就永久滞留、且指向已删除的 DLL。
 pub struct ComRegistration {
+    /// 复制进系统目录的伴随 DLL 副本（绝对路径）。先于 `registered` 入回执，卸载时才会
+    /// 排在反注册之后撤销（反注册要经转发器进到这些实现）。
+    pub companions: Vec<PathBuf>,
     /// `(系统目录副本的绝对路径, 是否用 SysWOW64 的 regsvr32)`
     pub registered: Vec<(PathBuf, bool)>,
     pub errors: Vec<String>,
@@ -41,6 +44,7 @@ pub struct ComRegistration {
 /// - x86 → `%WINDIR%\SysWOW64`（用 SysWOW64 的 regsvr32，失败仅计入告警，语义同前）
 pub fn register_com(install_dir: &Path) -> ComRegistration {
     let mut out = ComRegistration {
+        companions: Vec::new(),
         registered: Vec::new(),
         errors: Vec::new(),
     };
@@ -62,9 +66,29 @@ pub fn register_com(install_dir: &Path) -> ComRegistration {
     let x64 = install_dir.join(&ime.dll_x64);
     if x64.exists() {
         let target = system_deploy_path(ime, &ime.dll_x64, false).unwrap_or_else(|| x64.clone());
-        match deploy_and_register(&x64, &target, false) {
-            Ok(()) => out.registered.push((target, false)),
-            Err(e) => out.errors.push(e),
+        // 伴随 DLL 必须先就位：转发器注册时要经它进到实现。任何一个没到位就不注册转发器——
+        // 注册一个转发不通的 COM 服务器，比没注册更难排查。
+        let mut companions_ready = true;
+        for name in &ime.dll_companions {
+            let src = install_dir.join(name);
+            let dst = system_deploy_path(ime, name, false).unwrap_or_else(|| src.clone());
+            match deploy_companion(&src, &dst) {
+                Ok(()) => {
+                    if dst != src {
+                        out.companions.push(dst);
+                    }
+                }
+                Err(e) => {
+                    out.errors.push(e);
+                    companions_ready = false;
+                }
+            }
+        }
+        if companions_ready {
+            match deploy_and_register(&x64, &target, false) {
+                Ok(()) => out.registered.push((target, false)),
+                Err(e) => out.errors.push(e),
+            }
         }
     }
 
@@ -93,6 +117,17 @@ fn deploy_and_register(src: &Path, target: &Path, wow64: bool) -> Result<(), Str
     }
     acl::grant_app_packages_rx(target)?;
     run_regsvr32(target, wow64, false)
+}
+
+/// 部署伴随 DLL：就地使用时只补授权，系统目录部署时先复制。不注册。
+fn deploy_companion(src: &Path, dst: &Path) -> Result<(), String> {
+    if !src.exists() {
+        return Err(format!("缺少伴随 DLL {:?}", src));
+    }
+    if src != dst {
+        copy_to_system_dir(src, dst)?;
+    }
+    acl::grant_app_packages_rx(dst)
 }
 
 /// 把清单的 `system_subdir` 拆成路径段，顺带挡住穿越。
@@ -125,11 +160,21 @@ fn subdir_segments(subdir: &str) -> Option<Vec<&str>> {
 /// 直达。若将来出 32 位安装器，`System32` 会被 WOW64 文件系统重定向到 `SysWOW64`，
 /// x64 DLL 会被静默装错地方——那时必须改用 `Sysnative` 或临时关闭重定向。
 fn system_deploy_path(ime: &ImeInfo, file_name: &str, wow64: bool) -> Option<PathBuf> {
-    let segs = subdir_segments(&ime.system_subdir)?;
     let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".to_string());
+    system_deploy_path_in(Path::new(&windir), ime, file_name, wow64)
+}
+
+/// [`system_deploy_path`] 的纯函数形态：`windir` 由调用方给，便于测试。
+fn system_deploy_path_in(
+    windir: &Path,
+    ime: &ImeInfo,
+    file_name: &str,
+    wow64: bool,
+) -> Option<PathBuf> {
+    let segs = subdir_segments(&ime.system_subdir)?;
     let root = if wow64 { "SysWOW64" } else { "System32" };
 
-    let mut path = Path::new(&windir).join(root);
+    let mut path = windir.join(root);
     for seg in segs {
         path.push(seg);
     }
@@ -261,6 +306,13 @@ pub fn unregister_old_com(install_dir: &Path) -> Result<(), String> {
         }
     }
 
+    // 伴随 DLL 的系统副本：转发器已反注册，不会再被经由，清掉给新版让路。
+    for name in &ime.dll_companions {
+        if let Some(sys) = system_deploy_path(ime, name, false) {
+            remove_system_copy(&sys);
+        }
+    }
+
     Ok(())
 }
 
@@ -291,6 +343,13 @@ pub fn unregister_com_path(dll: &Path, wow64: bool) -> Result<(), String> {
     }
     run_regsvr32(dll, wow64, true)?;
     remove_system_copy(dll);
+    Ok(())
+}
+
+/// 按绝对路径删除系统目录里的一份文件副本（伴随 DLL）。回执驱动。
+/// 删不掉时改名让路 + 排重启删，与 [`unregister_com_path`] 同一套路。
+pub fn remove_system_file(path: &Path) -> Result<(), String> {
+    remove_system_copy(path);
     Ok(())
 }
 
@@ -344,3 +403,7 @@ fn call_install_layout_or_tip(profile: &str, flags: u32) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "ime_tests.rs"]
+mod tests;

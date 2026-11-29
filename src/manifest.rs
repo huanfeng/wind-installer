@@ -250,6 +250,14 @@ pub struct ImeInfo {
     /// 32 位 TSF DLL 文件名（相对安装目录），可空。
     #[serde(default)]
     pub dll_x86: String,
+    /// 伴随 DLL 文件名（相对安装目录），缺省空。随 `dll_x64` 一并部署到同一目录，**不**单独注册。
+    ///
+    /// 用于 `dll_x64` 只是个转发器、真正的实现是同目录别的 DLL 的包（Windows on ARM 的
+    /// ARM64X 转发器，实现是 `*_arm64.dll` / `*_x64.dll`）。`system_subdir` 非空时伴随 DLL
+    /// 先于 `dll_x64` 复制进系统目录，卸载时回执驱动删除；为空则就地使用，只补授权。
+    /// 条目须是纯文件名，由 [`AppManifest::validate`] 检查。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dll_companions: Vec<String>,
     /// 安装前是否清扫「指向已消失 DLL 的悬空注册」（本产品旧版/同 CLSID 前身卸载不净的
     /// COM CLSID、CTF TIP、旧 NSIS 的 RunOnce 重注册触发器）。
     ///
@@ -777,6 +785,15 @@ pub fn is_reserved_legacy_dir(name: &str) -> bool {
     classify_legacy_dir(name).is_some()
 }
 
+/// 纯文件名：非空、不含路径分隔符与盘符冒号、不是 `.` / `..`。
+pub fn is_plain_file_name(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !name.contains(['/', '\\', ':'])
+        && name.trim() == name
+}
+
 impl AppManifest {
     /// 打包期校验。失败即拒绝出包——比打出一个升级时会删用户数据的安装包好。
     pub fn validate(&self) -> Result<(), String> {
@@ -803,6 +820,16 @@ impl AppManifest {
                     bad
                 ),
             });
+        }
+
+        if let Some(ime) = &self.ime {
+            if let Some(bad) = ime.dll_companions.iter().find(|n| !is_plain_file_name(n)) {
+                return Err(format!(
+                    "[ime].dll_companions 的条目 {:?} 不是纯文件名：它会拼进系统目录路径，\
+                     含路径分隔符、盘符或 `..` 的写法会把文件投到别处",
+                    bad
+                ));
+            }
         }
 
         // [paths].user_data：下游动作是 remove_dir_all，打包期就拦住越界写法。

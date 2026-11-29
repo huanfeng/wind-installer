@@ -952,3 +952,62 @@ fn launcher_exe_defaults_empty_and_parses() {
     let cfg = ProjectConfig::from_toml_str(&with).unwrap();
     assert_eq!(cfg.manifest.app.launcher_exe, "demo_portable.exe");
 }
+
+// ── [ime].dll_companions ──────────────────────────────────────────────────────
+
+fn manifest_with_ime(extra: &str) -> Result<AppManifest, String> {
+    let toml = format!(
+        r#"
+[app]
+id           = "MyApp"
+display_name = "My App"
+version      = "1.0.0"
+publisher    = "Me"
+main_exe     = "app.exe"
+
+[ime]
+clsid        = "{{A1B2C3D4-E5F6-4789-A0B1-C2D3E4F5A6B7}}"
+profile_guid = "{{A1B2C3D4-E5F6-4789-A0B1-C2D3E4F5A6B8}}"
+lang_id      = "0804"
+dll_x64      = "fwd.dll"
+{extra}
+"#
+    );
+    let m: AppManifest = toml::from_str(&toml).expect("TOML 应能解析");
+    m.validate().map(|()| m)
+}
+
+/// 不写 dll_companions = 空：x64 / x86 包的清单不用改，行为不变。
+#[test]
+fn dll_companions_default_is_empty() {
+    let m = manifest_with_ime("").unwrap();
+    assert!(m.ime.unwrap().dll_companions.is_empty());
+}
+
+#[test]
+fn dll_companions_parse_plain_names() {
+    let m = manifest_with_ime(r#"dll_companions = ["impl_arm64.dll", "impl_x64.dll"]"#).unwrap();
+    assert_eq!(
+        m.ime.unwrap().dll_companions,
+        ["impl_arm64.dll", "impl_x64.dll"]
+    );
+}
+
+/// 条目会拼进系统目录路径：带分隔符 / 盘符 / `..` 的一律拒绝，否则能把 DLL 投到别处。
+#[test]
+fn dll_companions_reject_non_plain_names() {
+    for bad in [
+        r"..\evil.dll",
+        "sub/evil.dll",
+        "C:evil.dll",
+        "..",
+        "",
+        " x.dll",
+    ] {
+        let line = format!("dll_companions = [{bad:?}]");
+        assert!(
+            manifest_with_ime(&line).is_err(),
+            "{bad:?} 不是纯文件名，应被校验拒绝"
+        );
+    }
+}
