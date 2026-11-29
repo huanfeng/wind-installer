@@ -80,6 +80,10 @@ profile_guid = "{A1B2C3D4-E5F6-4789-A0B1-C2D3E4F5A6B8}"
 lang_id      = "0804"                     # 简体中文
 dll_x64      = "demo_tsf.dll"
 dll_x86      = "demo_tsf_x86.dll"         # 留空则跳过 32 位注册
+# 伴随 DLL：随 dll_x64 部署到同一目录、不单独注册。dll_x64 只是个转发器（如 Windows on ARM 的
+# ARM64X 转发器）、实现在同目录别的 DLL 里时用；它们也要列进 [app].acl_dlls。缺省空。
+# 条目须是纯文件名。system_subdir 非空时先于 dll_x64 复制进系统目录，卸载时回执驱动删除。
+# dll_companions = ["demo_tsf_arm64.dll", "demo_tsf_x64.dll"]
 # 安装前清扫「指向已消失 DLL 的悬空注册」：同 CLSID 的旧版卸载不净时，HKCR\CLSID、
 # CTF\TIP、旧安装器留下的 RunOnce 会残留并指向已删 DLL，可能导致部分应用无法开启输入法。
 # 缺省 false（通用安装器不擅自改注册表）；确有此历史包袱的产品才显式置 true。
